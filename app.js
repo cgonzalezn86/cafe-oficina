@@ -1,6 +1,6 @@
 import { initializeApp } from './firebase/firebase-app.js';
 import { initializeAuth, getAuth, inMemoryPersistence, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from './firebase/firebase-auth.js';
-import { getFirestore, connectFirestoreEmulator, collection, doc, getDoc, getDocs, onSnapshot, query, where, runTransaction, writeBatch, updateDoc, serverTimestamp } from './firebase/firebase-firestore.js';
+import { getFirestore, connectFirestoreEmulator, collection, doc, getDoc, getDocs, onSnapshot, query, where, runTransaction, writeBatch, updateDoc, setDoc, serverTimestamp } from './firebase/firebase-firestore.js';
 import { config } from './config.js';
 
 const $ = q => document.querySelector(q), LOGO = $('#lg').innerHTML;
@@ -20,7 +20,7 @@ const ADMIN = 'admin@cafe.invalid', correo = x => `ext${x}@cafe.invalid`, clave 
 const listo = !!config.projectId, U = listo && conecta('usuario', true);
 let J = null; // conexión de administrador, solo mientras la página está abierta
 
-let E = { g: [], dias: [] }, yo = null, yoId = null, vista = 'hoy', fuera = new Set(), corr = false, tm, deshacer = null, bajas = [], carga = { p: false, d: false }, ocupado = false;
+let E = { g: [], dias: [], toma: {} }, yo = null, yoId = null, vista = 'hoy', fuera = new Set(), corr = false, tm, deshacer = null, bajas = [], carga = { p: false, d: false }, ocupado = false;
 const per = i => E.g.find(p => p.id === i) || { id: i, n: 'Desconocido' }, dia = f => E.dias.find(d => d.f === f), jefe = () => !!yo?.admin;
 
 function error(e) {
@@ -87,21 +87,44 @@ async function altaPersona(nombre, ext, orden, admin) {
 }
 
 // ---------- Pantallas
-const taza = (n, ok) => `<svg class="tz" viewBox="0 0 280 264" role="img" aria-label="${esc(n || 'Taza de café')}"><circle cx="132" cy="132" r="130" fill="#D5E3EA"/><circle cx="132" cy="132" r="112" fill="#E9F1F4"/><rect x="214" y="118" width="60" height="28" rx="14" fill="#fff"/><circle cx="132" cy="132" r="96" fill="#fff"/><circle cx="132" cy="132" r="84" fill="#5A3521"/><path d="M62 112a73 73 0 0 1 58-52M202 152a73 73 0 0 1-58 52" fill="none" stroke="#B98A5E" stroke-width="6" stroke-linecap="round"/>${n ? `<text x="132" y="${ok ? 134 : 142}" text-anchor="middle" font-family="Helvetica Neue,Arial" font-weight="700" font-size="${n.length > 14 ? 14 : n.length > 8 ? 20 : 32}" fill="#fff">${esc(n)}</text>` : ''}${ok ? '<path d="M116 160l11 11 22-22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>' : ''}</svg>`;
-const gente = (l, si, dis) => `<div class="gente">${l.map(p => `<button data-g="${esc(p.id)}" aria-pressed="${si(p.id)}" ${dis ? 'disabled' : ''}><i></i><span>${esc(p.n)}</span></button>`).join('')}</div>`;
+const taza = n => `<svg class="tz" viewBox="0 0 280 264" role="img" aria-label="${esc(n || 'Taza de café')}"><circle cx="132" cy="132" r="130" fill="#D5E3EA"/><circle cx="132" cy="132" r="112" fill="#E9F1F4"/><rect x="214" y="118" width="60" height="28" rx="14" fill="#fff"/><circle cx="132" cy="132" r="96" fill="#fff"/><circle cx="132" cy="132" r="84" fill="#5A3521"/><path d="M62 112a73 73 0 0 1 58-52M202 152a73 73 0 0 1-58 52" fill="none" stroke="#B98A5E" stroke-width="6" stroke-linecap="round"/>${n ? `<text x="132" y="142" text-anchor="middle" font-family="Helvetica Neue,Arial" font-weight="700" font-size="${n.length > 14 ? 14 : n.length > 8 ? 20 : 32}" fill="#fff">${esc(n)}</text>` : ''}</svg>`;
+// El color de la taza orienta sobre lo que toma cada uno; si no se sabe, café solo.
+const tono = t => /con leche|manchad|capuch|latte/i.test(t) ? '#C49468' : /cortad/i.test(t) ? '#8F5D3A' : /\b(t[eé]|infusi[oó]n|manzanilla|poleo)(?![a-zñáéíóú])/i.test(t) ? '#C98A2B' : '#5A3521';
+const toma = i => E.toma?.[i] || '';
+const gente = (l, si, dis, le) => `<div class="gente">${l.map(p => `<button ${p.id === le ? 'class="le"' : ''} data-g="${esc(p.id)}" aria-pressed="${si(p.id)}" ${dis ? 'disabled' : ''}><i style="--c:${tono(toma(p.id))}"></i><span>${esc(p.n)}</span></button>`).join('')}</div>`;
 const cafes = n => `${n} ${n === 1 ? 'café' : 'cafés'}`;
 const deHoy = () => { const d = dia(hoy()); return E.g.filter(p => p.on || d?.a.includes(p.id)); };
 const presentes = () => deHoy().filter(p => !fuera.has(p.id)).map(p => p.id);
 function vHoy() {
   const f = hoy(), d = dia(f), act = deHoy(), fijo = d && !corr, a = fijo ? d.a : presentes(), s = orden(E.dias.filter(x => x.f !== f), a)[0];
-  const izq = fijo ? `<h1>Hoy paga</h1>${taza(per(d.p).n, true)}<p>${cafes(d.a.length)}. Lo apuntó ${esc(per(d.q).n)}.</p><div class="bt"><button class="sec" id="corr">Corregir</button></div>`
+  const izq = fijo ? `<h1>Hoy paga</h1>${taza(per(d.p).n)}<p>${cafes(d.a.length)}. Lo apuntó ${esc(per(d.q).n)}.</p><div class="bt"><button class="sec" id="corr">Corregir</button></div>`
     : s ? `<h1>Hoy le toca a</h1>${taza(s.n)}<p>${s.t ? `Ha tomado ${cafes(s.t)} y ha invitado ${s.i}.` : 'Todavía no ha tomado ningún café.'}</p><div class="bt"><button class="pri" id="paga" data-p="${esc(s.id)}">Paga ${esc(s.n)}, ${cafes(a.length)}</button>${a.length > 1 ? '<button class="sec" id="otro">Paga otra persona</button>' : ''}${corr ? '<button class="sec" id="canc">Cancelar</button>' : ''}</div>`
       : `<h1>No hay nadie marcado</h1>${taza('')}<p>Marca al menos a una persona.</p>`;
-  return `<div class="hoy"><section class="turno osc">${izq}</section><section class="quien"><div class="cab"><h2>${fijo ? 'Han venido' : '¿Quién ha venido?'}</h2><span class="s">${a.length} de ${act.length}</span></div><p class="s" style="margin-bottom:16px">${may(fecha(f))}. ${fijo ? '' : 'Toca a quien no esté para quitarlo.'}</p>${gente(act, i => a.includes(i), fijo)}</section></div>`;
+  return `<div class="hoy"><section class="turno osc">${izq}</section><section class="quien"><div class="cab"><h2>${fijo ? 'Han venido' : '¿Quién ha venido?'}</h2><span class="s">${a.length} de ${act.length}</span></div><p class="s" style="margin-bottom:16px">${may(fecha(f))}. ${fijo ? '' : 'Toca a quien no esté para quitarlo.'}</p>${gente(act, i => a.includes(i), fijo, fijo ? d.p : s?.id)}</section></div>`;
 }
 function vTurnos() {
   const l = orden(E.dias, E.g.filter(p => p.on).map(p => p.id)), m = Math.max(1, ...l.map(x => x.t - x.i));
   return `<div class="hoja"><h1>Quién va tocando</h1><p>Cafés que cada uno tiene por devolver: los que ha tomado menos los que ha invitado.</p><ul class="lista">${l.map(x => { const s = x.t - x.i; return `<li><div><b>${esc(x.n)}</b><div class="s">Tomó ${x.t}, invitó ${x.i}. ${x.u ? 'Pagó el ' + corta(x.u) : 'Aún no ha pagado'}</div></div><div class="num">${s < 0 ? '−' + -s : s}</div><div class="pista"><i style="width:${s > 0 ? s / m * 100 : 0}%"></i></div></li>`; }).join('')}</ul><p class="s" style="margin-top:16px">Un número con signo menos significa que ha invitado de más y puede esperar.</p></div>`;
+}
+function vPedido() {
+  if (!E.toma) return '<div class="hoja"><h1>Pedido</h1><p>Falta activar esta sección en la base de datos.</p></div>';
+  const d = dia(hoy()), a = d && !corr ? d.a : presentes(), m = {}, sin = a.filter(i => !toma(i)).map(i => esc(per(i).n));
+  a.filter(toma).forEach(i => { const k = toma(i).toLowerCase(); (m[k] ||= { t: toma(i), q: [] }).q.push(esc(per(i).n)); });
+  const l = Object.values(m).sort((x, y) => y.q.length - x.q.length || x.t.localeCompare(y.t, 'es'));
+  return `<div class="hoja"><h1>Para pedir hoy</h1><p>${cafes(a.length)}, según quién está marcado en Hoy.</p><ul class="lista" id="pedir">${l.map(x => `<li><div class="pide"><i class="mini si" style="--c:${tono(x.t)}"></i><div class="num">${x.q.length}</div><div><b>${esc(x.t)}</b><div class="s">${x.q.join(', ')}</div></div></div></li>`).join('')}${sin.length ? `<li><div class="pide"><i class="mini"></i><div class="num">${sin.length}</div><div><b>Sin apuntar</b><div class="s">${sin.join(', ')}</div></div></div></li>` : ''}</ul>
+<h2>Cómo lo toma cada uno</h2><p class="s">Toca a una persona para apuntarlo o cambiarlo.</p><ul class="lista">${E.g.filter(p => p.on).map(p => `<li><button class="toma" data-t="${esc(p.id)}"><span><b>${esc(p.n)}</b><br>${esc(toma(p.id)) || 'Sin apuntar'}</span><u>${toma(p.id) ? 'Cambiar' : 'Apuntar'}</u></button></li>`).join('')}</ul></div>`;
+}
+function editaToma(i) {
+  dlg(`<form id="ft"><h2>¿Cómo lo toma ${esc(per(i).n)}?</h2><p>Elige uno y, si hace falta, añade el detalle.</p><div class="elige">${['Solo', 'Cortado', 'Con leche', 'Manchado', 'Americano', 'Infusión'].map(x => `<button type="button" data-c="${x}">${x}</button>`).join('')}</div><input id="ct" maxlength="60" autocomplete="off" aria-label="Cómo lo toma" placeholder="Cortado con sacarina" style="margin-top:16px"><div class="err" role="alert"></div><div class="fila"><button type="button" class="sec" data-x>Cancelar</button><button class="pri">Guardar</button></div></form>`);
+  $('#ct').value = toma(i);
+  $('#dl').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { $('#ct').value = b.dataset.c; });
+  $('#ft').onsubmit = async e => {
+    e.preventDefault(); const t = $('#ct').value.trim().replace(/\s+/g, ' '), b = $('#ft .pri');
+    if (!navigator.onLine) return $('#ft .err').textContent = error({ code: 'network' });
+    b.disabled = true;
+    try { await setDoc(doc(U.db, 'gustos', i), { cafe: t, por: yoId, en: serverTimestamp() }); cierra(); avisa(t ? `Apuntado: ${per(i).n}, ${t}.` : `Borrado lo que tomaba ${per(i).n}.`); }
+    catch (x) { b.disabled = false; $('#ft .err').textContent = error(x); }
+  };
 }
 function vHist() {
   return `<div class="hoja"><h1>Quién ha pagado y cuándo</h1><p>${E.dias.length ? 'Toca un día para ver quién vino.' : 'Todavía no hay ningún día apuntado.'}</p>${jefe() ? '<div class="fila" style="margin:0 0 16px"><button class="sec" id="olv">Añadir un día olvidado</button><button class="sec" id="copia">Copiar el histórico</button></div>' : ''}<ul class="lista">${E.dias.slice().reverse().map(d => `<li style="padding:4px 16px"><button class="dia" data-d="${d.f}"><b>${esc(per(d.p).n)}</b><div class="s">${may(fecha(d.f))}</div></button><span>${cafes(d.a.length)}</span></li>`).join('')}</ul></div>`;
@@ -169,15 +192,15 @@ function instalar() {
 function pinta() {
   if (!yo) return;
   if ($('#alta')?.contains(document.activeElement) && vista === 'grupo' && document.activeElement.value) return;
-  const V = { hoy: ['Hoy', vHoy], turnos: ['Turnos', vTurnos], hist: ['Histórico', vHist], grupo: ['Grupo', vGrupo] }, y = scrollY;
-  $('#app').innerHTML = `<header><div class="w">${LOGO}<b>${esc(yo.n)}</b><button id="sal">Salir</button></div></header><div class="barra"></div><div class="na"><nav aria-label="Secciones">${Object.entries(V).map(([k, v]) => `<button data-v="${k}" ${k === vista ? 'aria-current="page"' : ''}>${v[0]}</button>`).join('')}</nav></div><main>${V[vista][1]()}</main>`;
+  const V = { hoy: ['Hoy', vHoy], turnos: ['Turnos', vTurnos], pedido: ['Pedido', vPedido], hist: ['Histórico', vHist], grupo: ['Grupo', vGrupo] }, y = scrollY;
+  $('#app').innerHTML = `<header><div class="w">${LOGO}<b>${esc(yo.n)}</b><button id="sal">Salir</button></div></header><div class="na"><nav aria-label="Secciones">${Object.entries(V).map(([k, v]) => `<button data-v="${k}" ${k === vista ? 'aria-current="page"' : ''}>${v[0]}</button>`).join('')}</nav></div><main>${V[vista][1]()}</main>`;
   scrollTo(0, y);
   const on = (q, f) => { const b = $(q); if (b) b.onclick = f; }, todos = (q, f) => $('#app').querySelectorAll(q).forEach(b => b.onclick = () => f(b));
   on('#sal', () => signOut(U.auth)); todos('[data-v]', b => { vista = b.dataset.v; pinta(); scrollTo(0, 0); });
   todos('.quien [data-g]', b => { const i = b.dataset.g; fuera.has(i) ? fuera.delete(i) : fuera.add(i); pinta(); document.querySelector(`.quien [data-g="${CSS.escape(i)}"]`)?.focus({ preventScroll: true }); });
   on('#paga', e => apunta(hoy(), presentes(), e.currentTarget.dataset.p, versionHoy()));
-  on('#otro', () => { const a = presentes(), v = versionHoy(); dlg(`<h2>¿Quién paga hoy?</h2><p>En orden de a quién le va tocando.</p><div class="gente">${orden(E.dias.filter(x => x.f !== hoy()), a).map(p => `<button data-o="${esc(p.id)}">${esc(p.n)}</button>`).join('')}</div><div class="fila"><button class="sec" data-x>Cancelar</button></div>`); $('#dl').querySelectorAll('[data-o]').forEach(b => b.onclick = () => { cierra(); apunta(hoy(), a, b.dataset.o, v); }); });
-  on('#corr', empieza); on('#canc', () => { corr = false; pinta(); }); todos('[data-d]', b => ficha(b.dataset.d));
+  on('#otro', () => { const a = presentes(), v = versionHoy(); dlg(`<h2>¿Quién paga hoy?</h2><p>En orden de a quién le va tocando.</p><div class="elige">${orden(E.dias.filter(x => x.f !== hoy()), a).map(p => `<button data-o="${esc(p.id)}">${esc(p.n)}</button>`).join('')}</div><div class="fila"><button class="sec" data-x>Cancelar</button></div>`); $('#dl').querySelectorAll('[data-o]').forEach(b => b.onclick = () => { cierra(); apunta(hoy(), a, b.dataset.o, v); }); });
+  on('#corr', empieza); on('#canc', () => { corr = false; pinta(); }); todos('[data-d]', b => ficha(b.dataset.d)); todos('[data-t]', b => editaToma(b.dataset.t));
   on('#copia', async () => { const t = ['Fecha\tPagó\tCafés\tVinieron', ...E.dias.map(d => [d.f, per(d.p).n, d.a.length, d.a.map(i => per(i).n).join(', ')].join('\t'))].join('\n'); try { await navigator.clipboard.writeText(t); avisa('Copiado. Pégalo en Excel.'); } catch { avisa('El navegador no ha dejado copiar.'); } });
   on('#olv', () => abre(() => {
     dlg('<form id="of"><h2>¿Qué día faltó apuntar?</h2><p>Si ese día ya existe, se abrirá para corregirlo.</p><input id="od" type="date" required aria-label="Fecha"><div class="err" role="alert"></div><div class="fila"><button type="button" class="sec" data-x>Cancelar</button><button class="pri">Continuar</button></div></form>');
@@ -193,7 +216,7 @@ function pinta() {
 
 // ---------- Arranque
 let escuchas = [];
-function para() { escuchas.forEach(f => f()); escuchas = []; E = { g: [], dias: [] }; bajas = []; yo = yoId = null; J = null; corr = false; vista = 'hoy'; fuera = new Set(); carga = { p: false, d: false }; }
+function para() { escuchas.forEach(f => f()); escuchas = []; E = { g: [], dias: [], toma: {} }; bajas = []; yo = yoId = null; J = null; corr = false; vista = 'hoy'; fuera = new Set(); carga = { p: false, d: false }; }
 function llega() { if (!carga.p || !carga.d) return; yo = E.g.find(p => p.id === yoId); if (!yo) return; if (corr && !dia(hoy())) corr = false; pinta(); }
 const cae = e => { const m = error(e); para(); signOut(U.auth).finally(() => entrada(m)); };
 if (!listo) marco('<p>Falta conectar la aplicación con Firebase.</p>');
@@ -206,6 +229,8 @@ function arranca(aviso = '') { onAuthStateChanged(U.auth, async u => {
   if (!yoId) { await signOut(U.auth); return entrada('Esa extensión no está dada de alta.'); }
   escuchas.push(onSnapshot(collection(U.db, 'personas'), s => { E.g = s.docs.map(d => ({ id: d.id, n: d.data().nombre, on: d.data().activo, admin: d.data().admin, o: d.data().orden ?? 99 })).sort((a, b) => a.o - b.o); carga.p = true; llega(); }, cae));
   escuchas.push(onSnapshot(collection(U.db, 'dias'), s => { const l = s.docs.map(d => { const x = d.data(); return { f: d.id, p: x.pagador, a: x.asistentes, q: x.por, v: x.version, x: x.anulado }; }).sort((a, b) => a.f < b.f ? -1 : 1); E.dias = l.filter(d => !d.x); bajas = l.filter(d => d.x); carga.d = true; llega(); }, cae));
+  // Si falla, solo se queda sin datos la pestaña Pedido; el resto sigue funcionando.
+  escuchas.push(onSnapshot(collection(U.db, 'gustos'), s => { E.toma = Object.fromEntries(s.docs.map(d => [d.id, d.data({ serverTimestamps: 'estimate' }).cafe])); llega(); }, e => { console.error(e.code); if (!u.uid || U.auth.currentUser?.uid !== u.uid) return; E.toma = null; llega(); }));
 }); }
 let ultimo = hoy();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && hoy() !== ultimo) { ultimo = hoy(); fuera = new Set(); corr = false; $('#dl').close(); pinta(); } });

@@ -44,6 +44,15 @@ service cloud.firestore {
         && c.por == d.por && c.pagador == d.pagador && c.asistentes == d.asistentes && c.anulado == d.anulado;
     }
 
+    // Cómo toma el café cada persona. Lo puede apuntar cualquiera del grupo.
+    match /gustos/{id} {
+      allow read: if esMiembro();
+      allow create, update: if esMiembro() && exists(ruta('personas', id))
+        && request.resource.data.keys().hasOnly(['cafe', 'por', 'en'])
+        && request.resource.data.cafe is string && request.resource.data.cafe.size() <= 60
+        && request.resource.data.por == yo() && request.resource.data.en == request.time;
+    }
+
     // Historial: una ficha por cada versión de un día. Se añade, no se toca.
     match /cambios/{id} {
       allow read: if esMiembro();
