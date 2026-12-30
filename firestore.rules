@@ -1,0 +1,58 @@
+rules_version = '2';
+// CAFÉ DE OFICINA. Sin cuenta dada de alta no se lee ni se escribe nada.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function ruta(c, id) { return /databases/$(db)/documents/$(c)/$(id); }
+    function esAdmin() { return request.auth != null && request.auth.token.email == 'admin@cafe.invalid'; }
+    function yo() { return get(ruta('cuentas', request.auth.uid)).data.persona; }
+    function esMiembro() {
+      return request.auth != null && exists(ruta('cuentas', request.auth.uid))
+        && get(ruta('personas', yo())).data.activo == true;
+    }
+    // Fecha de España: UTC+1 (en verano solo difiere entre las 00:00 y la 01:00).
+    function hoy() { return (request.time + duration.value(1, 'h')).date(); }
+    function dia(f) { return timestamp.date(int(f[0:4]), int(f[5:7]), int(f[8:10])); }
+
+    match /personas/{id} {
+      allow read: if esMiembro() || esAdmin();
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['nombre', 'activo', 'admin', 'orden'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0
+        && request.resource.data.nombre.size() <= 30 && request.resource.data.activo is bool;
+    }
+
+    match /cuentas/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update, delete: if esAdmin();
+    }
+
+    match /dias/{f} {
+      allow read: if esMiembro();
+      allow create, update: if esMiembro() && f.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$')
+        && (dia(f) == hoy() || (esAdmin() && dia(f) < hoy())) && diaValido(f);
+      // Nunca se borra: un día se marca como anulado y queda el rastro.
+    }
+    function diaValido(f) {
+      let d = request.resource.data;
+      let c = getAfter(ruta('cambios', f + '_' + string(d.version))).data;
+      return d.keys().hasOnly(['pagador', 'asistentes', 'por', 'en', 'version', 'anulado'])
+        && d.asistentes is list && d.asistentes.size() > 0 && d.asistentes.size() <= 40
+        && d.asistentes.toSet().size() == d.asistentes.size()
+        && d.pagador in d.asistentes && exists(ruta('personas', d.pagador))
+        && d.por == yo() && d.en == request.time && d.anulado is bool
+        && d.version == (resource == null ? 1 : resource.data.version + 1)
+        && c.por == d.por && c.pagador == d.pagador && c.asistentes == d.asistentes && c.anulado == d.anulado;
+    }
+
+    // Historial: una ficha por cada versión de un día. Se añade, no se toca.
+    match /cambios/{id} {
+      allow read: if esMiembro();
+      allow create: if esMiembro()
+        && request.resource.data.keys().hasOnly(['fecha', 'version', 'pagador', 'asistentes', 'por', 'en', 'anulado'])
+        && id == request.resource.data.fecha + '_' + string(request.resource.data.version)
+        && request.resource.data.en == request.time
+        && getAfter(ruta('dias', request.resource.data.fecha)).data.version == request.resource.data.version
+        && getAfter(ruta('dias', request.resource.data.fecha)).data.en == request.time;
+    }
+  }
+}
