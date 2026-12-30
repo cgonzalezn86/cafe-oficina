@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://*.googleapis.com; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="icono-192.png"><link rel="apple-touch-icon" href="icono-192.png"><link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{--navy:#012E50;--turq:#30A0B1;--t2:#2B5270;--cafe:#5A3521;--crema:#EBD3B4;--gris:#F4F4F4;--linea:#7B95A6}
+:root{--navy:#012E50;--turq:#30A0B1;--t2:#2B5270;--cafe:#5A3521;--crema:#EBD3B4;--gris:#F4F4F4;--linea:#7B95A6;--neon:#5CE6F5}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;color-scheme:light;background:#fff;color:var(--navy);font:16px/1.5 "Helvetica Neue",Arial,sans-serif;overflow-x:clip}
 button,input{font:inherit;color:inherit}button{cursor:pointer;min-height:48px;border-radius:8px;padding:8px 16px;border:0;background:none;font-weight:700}
@@ -16,12 +16,13 @@ header{background:var(--navy);color:#fff}.w{max-width:1040px;margin:auto;padding
 header .w{display:flex;align-items:center;gap:16px;padding-top:8px;padding-bottom:8px}.logo{height:48px;width:auto;flex:none}
 header b{flex:1}header button{color:#fff;font-weight:400}
 nav{position:fixed;inset:auto 0 0;background:#fff;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;box-shadow:0 -2px 16px #012E5026;z-index:2}
-nav button{min-height:56px;border-radius:0;font-weight:400;padding:8px 0;font-size:clamp(14px,4vw,16px);border-top:4px solid transparent}nav [aria-current]{font-weight:700;border-color:var(--turq)}
+nav button{min-height:56px;border-radius:0;font-weight:400;padding:8px 0;font-size:clamp(14px,4vw,16px);border-top:4px solid transparent}nav [aria-current]{font-weight:700;border-color:var(--turq)}header{position:relative;z-index:1;box-shadow:0 1px 0 var(--neon),0 0 12px #5CE6F580}
 main{padding-bottom:96px}
 .hoy{display:grid;background:var(--navy)}.osc{background:var(--navy);color:#fff}
 .turno{position:relative;overflow:hidden;padding:80px 16px 16px;text-align:center}.turno h1,.turno>p,.bt{position:relative;z-index:1}
 .turno h1{font-size:20px;line-height:1.2;width:170px;height:104px;margin:auto}.turno>p{font-size:14px;line-height:1.35;width:170px;height:104px;margin:auto}
 .turno svg{position:absolute;top:-28px;left:50%;width:400px;height:377px;transform:translateX(-47.2%)}#corr{margin-top:56px}
+.turno svg{overflow:visible}.turno svg circle:first-child{stroke:var(--neon);stroke-width:3;filter:drop-shadow(0 0 3px var(--neon)) drop-shadow(0 0 12px var(--turq))}.turno .pri{box-shadow:0 0 0 1px var(--neon),0 0 16px #5CE6F580}
 .bt{display:grid;gap:4px;max-width:360px;margin:auto}.bt .pri{min-height:56px;font-size:20px;line-height:1.2}.bt .sec{border-color:transparent;text-decoration:underline;text-underline-offset:4px}
 .quien{padding:24px 16px;background:#fff;border-radius:24px 24px 0 0}.cab{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:16px}
 .gente{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 4px}
@@ -29,7 +30,7 @@ main{padding-bottom:96px}
 .gente i,.mini{width:64px;height:64px;border-radius:50%;flex:none;position:relative;--plato:radial-gradient(circle,#fff 0 24px,#B9CBD6 24.5px 25.5px,#DCE8ED 26px 32px);background:var(--plato)}
 .gente i:after,.mini:after{content:"";position:absolute;right:-1px;top:27px;width:12px;height:10px;border-radius:5px;background:#fff;box-shadow:0 0 0 1px #B9CBD6}
 .gente [aria-pressed=true] i,.mini.si{background:radial-gradient(circle at 36% 34%,#FFFFFF80 0 3px,#0000 3.5px),radial-gradient(circle,var(--c,var(--cafe)) 0 20px,#0000 20.5px),var(--plato)}
-.gente .le i{box-shadow:0 0 0 4px var(--turq)}
+.gente .le i{box-shadow:0 0 0 3px var(--turq),0 0 6px 4px var(--neon),0 0 14px 6px #5CE6F580}
 .gente [aria-pressed=false]{font-weight:400;color:var(--t2)}.gente [aria-pressed=false] span{text-decoration:line-through}.gente button:disabled{cursor:default}
 .elige{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.elige button{border:1px solid var(--linea)}
 .hoja{max-width:720px;margin:auto;padding:24px 16px}.hoja h1{font-size:24px;line-height:1.2;margin-bottom:8px}.hoja>p{margin-bottom:16px}
