@@ -162,7 +162,7 @@ function instalar() {
     try {
       await entraAdmin($('#ia').value); const ya = (await getDocs(collection(J.db, 'personas'))).docs.map(d => d.data().nombre.toLowerCase());
       for (const [i, [n, x]] of l.entries()) { if (ya.includes(n.toLowerCase())) continue; er.textContent = `Dando de alta a ${n}…`; try { await altaPersona(n, x, i, i === 0 && !ya.length); } catch (z) { z.quien = n; throw z; } }
-      history.replaceState(null, '', location.pathname); entrada('Grupo creado. Ya puedes entrar con tu extensión.');
+      history.replaceState(null, '', location.pathname); arranca('Grupo creado. Ya puedes entrar con tu extensión.');
     } catch (z) { er.textContent = (z.quien ? z.quien + ': ' : '') + error(z); b.disabled = false; }
   };
 }
@@ -198,13 +198,14 @@ function llega() { if (!carga.p || !carga.d) return; yo = E.g.find(p => p.id ===
 const cae = e => { const m = error(e); para(); signOut(U.auth).finally(() => entrada(m)); };
 if (!listo) marco('<p>Falta conectar la aplicación con Firebase.</p>');
 else if (location.hash === '#instalar') instalar();
-else onAuthStateChanged(U.auth, async u => {
-  para(); if (!u) return entrada();
+else arranca();
+function arranca(aviso = '') { onAuthStateChanged(U.auth, async u => {
+  para(); if (!u) { entrada(aviso); aviso = ''; return; }
   marco('<p>Cargando…</p>');
   try { yoId = (await getDoc(doc(U.db, 'cuentas', u.uid))).data()?.persona; } catch (e) { marco(`<p>${error(e)}</p><button class="pri" style="max-width:320px">Reintentar</button>`); $('.entrada button').onclick = () => location.reload(); return; }
   if (!yoId) { await signOut(U.auth); return entrada('Esa extensión no está dada de alta.'); }
   escuchas.push(onSnapshot(collection(U.db, 'personas'), s => { E.g = s.docs.map(d => ({ id: d.id, n: d.data().nombre, on: d.data().activo, admin: d.data().admin, o: d.data().orden ?? 99 })).sort((a, b) => a.o - b.o); carga.p = true; llega(); }, cae));
   escuchas.push(onSnapshot(collection(U.db, 'dias'), s => { const l = s.docs.map(d => { const x = d.data(); return { f: d.id, p: x.pagador, a: x.asistentes, q: x.por, v: x.version, x: x.anulado }; }).sort((a, b) => a.f < b.f ? -1 : 1); E.dias = l.filter(d => !d.x); bajas = l.filter(d => d.x); carga.d = true; llega(); }, cae));
-});
+}); }
 let ultimo = hoy();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && hoy() !== ultimo) { ultimo = hoy(); fuera = new Set(); corr = false; $('#dl').close(); pinta(); } });
